@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>تاكسي نواكشوط</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      touch-action: pan-y;
+      background: #f5f5f5;
+    }
+
+    .header {
+      background: linear-gradient(90deg, #075e54, #128C7E);
+      color: white;
+      padding: 15px 20px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 20px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .menu-toggle {
+      background: none; border: none; color: white; font-size: 24px; cursor: pointer;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 60px;
+      right: -300px;
+      width: 300px;
+      height: calc(100% - 60px);
+      background: white;
+      box-shadow: -4px 0 15px rgba(0,0,0,0.1);
+      z-index: 2000;
+      transition: right 0.4s ease;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .sidebar.open { right: 0; }
+    .sidebar h3 { color: #075e54; margin-bottom: 20px; }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+      color: #333;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    .btn {
+      background: #075e54;
+      color: white;
+      border: none;
+      border-radius: 30px;
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 10px;
+    }
+    .btn:hover { background: #054a43; }
+    .btn-outline {
+      background: transparent;
+      border: 2px solid #075e54;
+      color: #075e54;
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .section { margin-top: 30px; }
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #075e54;
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid #e0e0e0;
+    }
+    .driver-list { list-style: none; }
+    .driver-item {
+      background: #f9f9f9;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      border-left: 4px solid #4caf50;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .driver-item:hover {
+      background: #f0f0f0;
+    }
+    .driver-item.inactive { border-left-color: #f44336; opacity: 0.6; }
+    .driver-item strong { color: #075e54; }
+
+    .status-badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      color: white;
+    }
+    .status-active { background: #4caf50; }
+    .status-inactive { background: #f44336; }
+
+    .map-container {
+      position: fixed;
+      top: 60px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+    }
+    #map { width: 100%; height: 100%; }
+
+    #permissionScreen {
+      position: fixed;
+      top: 60px; left: 0; right: 0; bottom: 0;
+      background: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    #permissionScreen h2 { color: #075e54; margin: 15px 0; font-size: 24px; }
+    #permissionScreen p { color: #444; line-height: 1.7; margin: 15px 0; max-width: 380px; }
+    .requirement {
+      background: #e8f5e9;
+      border-right: 4px solid #4caf50;
+      padding: 12px;
+      margin: 12px 0;
+      border-radius: 0 8px 8px 0;
+      text-align: right;
+    }
+    #allowBtn {
+      background: #075e54;
+      color: white;
+      border: none;
+      border-radius: 30px;
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(7, 94, 84, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    #allowBtn:hover:not(:disabled) { background: #054a43; }
+    #allowBtn:disabled { opacity: 0.7; }
+
+    .control-btns {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: none;
+    }
+
+    .driver-card {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      z-index: 99;
+      display: none;
+    }
+    .driver-card h4 { color: #075e54; margin-bottom: 8px; }
+    .driver-card p { margin: 5px 0; color: #555; }
+    .driver-distance { 
+      background: #e8f5e9; 
+      color: #2e7d32; 
+      padding: 5px 10px;
+      border-radius: 20px;
+      display: inline-block;
+      font-weight: bold;
+    }
+
+    .overlay {
+      position: fixed;
+      top: 60px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 1999;
+      display: none;
+    }
+    .overlay.active { display: block; }
+
+    /* تنبيهات */
+    .alert {
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+      font-size: 14px;
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5000;
+      max-width: 90%;
+      text-align: center;
+    }
+    .alert-success { background: #e8f5e9; color: #2e7d32; }
+    .alert-error { background: #ffebee; color: #c62828; }
+
+    /* Modal التسجيل كسائق */
+    #registerModal {
+      position: fixed;
+      top: 60px;
+      right: -300px;
+      width: 300px;
+      height: calc(100% - 60px);
+      background: white;
+      box-shadow: -4px 0 15px rgba(0,0,0,0.2);
+      z-index: 2500;
+      transition: right 0.4s ease;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    #registerModal.open {
+      right: 0;
+    }
+    .modal-title {
+      color: #075e54;
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .terms-checkbox {
+      display: flex;
+      align-items: flex-start;
+      margin: 15px 0;
+    }
+    .terms-checkbox input {
+      margin-top: 4px;
+      margin-left: 8px;
+    }
+    .terms-checkbox label {
+      font-size: 14px;
+      color: #333;
+      line-height: 1.5;
+    }
+    .close-modal {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: #666;
+      cursor: pointer;
+    }
+
+    /* نافذة الدردشة */
+    .chat-modal {
+      position: fixed;
+      bottom: -500px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 400px;
+      height: 450px;
+      background: white;
+      border-radius: 15px 15px 0 0;
+      box-shadow: 0 -5px 25px rgba(0,0,0,0.2);
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      transition: bottom 0.3s ease;
+    }
+
+    .chat-modal.open {
+      bottom: 0;
+    }
+
+    .chat-header {
+      background: linear-gradient(90deg, #075e54, #128C7E);
+      color: white;
+      padding: 15px;
+      border-radius: 15px 15px 0 0;
+      text-align: center;
+      position: relative;
+    }
+
+    .chat-header h4 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .close-chat {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    #chatDriverInfo {
+      font-size: 12px;
+      margin-top: 5px;
+      opacity: 0.9;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+      background: #f0f0f0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 10px 15px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+
+    .message.sent {
+      background: #dcf8c6;
+      align-self: flex-end;
+      border-bottom-right-radius: 5px;
+    }
+
+    .message.received {
+      background: white;
+      align-self: flex-start;
+      border-bottom-left-radius: 5px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .message-time {
+      font-size: 11px;
+      color: #666;
+      margin-top: 5px;
+      text-align: right;
+    }
+
+    .chat-input {
+      display: flex;
+      padding: 15px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      gap: 10px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 12px 15px;
+      border: 1px solid #ddd;
+      border-radius: 25px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-input input:focus {
+      border-color: #128C7E;
+    }
+
+    .chat-input button {
+      background: #128C7E;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 45px;
+      height: 45px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-input button:hover {
+      background: #075e54;
+    }
+
+    .chat-input button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    /* زر فتح الدردشة */
+    .chat-toggle-btn {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      width: 60px;
+      height: 60px;
+      background: #128C7E;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      cursor: pointer;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .chat-toggle-btn:hover {
+      background: #075e54;
+      transform: scale(1.05);
+    }
+
+    .chat-toggle-btn.has-unread::after {
+      content: '';
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 12px;
+      height: 12px;
+      background: #ff4444;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+
+    /* مؤشر الكتابة */
+    .typing-indicator {
+      background: white;
+      padding: 10px 15px;
+      border-radius: 18px;
+      align-self: flex-start;
+      font-size: 12px;
+      color: #666;
+      font-style: italic;
+    }
+
+    .typing-indicator span {
+      display: inline-block;
+      animation: typing 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 60%, 100% { opacity: 0.3; }
+      30% { opacity: 1; }
+    }
+
+    /* ✅ نافذة السائق عند النقر (Popup مخصص) */
+    .driver-popup {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      max-width: 300px;
+    }
+    .driver-popup h4 {
+      color: #075e54;
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .driver-popup p {
+      margin: 4px 0;
+      font-size: 14px;
+      color: #444;
+    }
+    .driver-popup .popup-info {
+      background: #f9f9f9;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .driver-popup .popup-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .driver-popup .popup-btn {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .driver-popup .btn-call { background: #1976d2; color: white; }
+    .driver-popup .btn-chat { background: #388e3c; color: white; }
+    .driver-popup .btn-call:hover { background: #1565c0; }
+    .driver-popup .btn-chat:hover { background: #2e7d32; }
+
+    /* ✅ زر "عرض 10 سائقين فقط" */
+    .show-more-drivers {
+      text-align: center;
+      margin-top: 15px;
+    }
+    .show-more-drivers button {
+      background: #e0e0e0;
+      color: #555;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .show-more-drivers button:hover {
+      background: #d5d5d5;
+    }
+
+    @media (max-width: 768px) {
+      /* ✅ جعل الشريط الجانبي لا يغطي الشاشة */
+      .sidebar, #registerModal {
+        width: 300px;
+        right: -300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div></div>
+    🚖 تاكسي نواكشوط
+    <button class="menu-toggle" id="menuToggle">
+      <i class="fas fa-bars"></i>
+    </button>
+  </header>
+
+  <div class="overlay" id="overlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <h3>لوحة التحكم</h3>
+    <div id="authSection">
+      <div class="form-group">
+        <label><i class="fas fa-envelope"></i> البريد الإلكتروني</label>
+        <input type="email" id="email" placeholder="example@gmail.com">
+      </div>
+      <div class="form-group">
+        <label><i class="fas fa-lock"></i> كلمة المرور</label>
+        <input type="password" id="password" placeholder="أدخل كلمة المرور">
+      </div>
+      <button class="btn" id="loginBtn">🔐 تسجيل الدخول</button>
+      <button class="btn btn-outline" id="registerBtn">📝 التسجيل كسائق</button>
+    </div>
+
+    <div id="driverProfileSection" style="display:none;">
+      <div class="alert alert-success" id="welcomeMsg">مرحبًا، <span id="userName"></span>!</div>
+      <button class="btn btn-outline" id="logoutBtn">🚪 تسجيل الخروج</button>
+
+      <div class="section">
+        <div class="form-group">
+          <label><i class="fas fa-user"></i> الاسم الكامل</label>
+          <input type="text" id="profileName" placeholder="أدخل الاسم">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-id-card"></i> رقم البطاقة / الرخصة</label>
+          <input type="text" id="profileIdCard" placeholder="12345678">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-phone"></i> رقم الهاتف</label>
+          <input type="tel" id="profilePhone" placeholder="46XXXXXX">
+        </div>
+        <button class="btn" id="saveProfileBtn">💾 حفظ المعلومات</button>
+        <button class="btn" id="startTrackingBtn" style="display:none;">📍 بدء التحديث التلقائي</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">السائقون النشطون</div>
+      <ul class="driver-list" id="driverList">
+        <li class="driver-item">جارٍ التحميل...</li>
+      </ul>
+      <div class="show-more-drivers" id="showMoreDrivers"></div>
+    </div>
+  </aside>
+
+  <!-- نافذة التسجيل كسائق -->
+  <div id="registerModal">
+    <button class="close-modal" id="closeRegisterModal">&times;</button>
+    <div class="modal-title">📝 التسجيل كسائق</div>
+    
+    <div class="form-group">
+      <label><i class="fas fa-user"></i> الاسم الكامل</label>
+      <input type="text" id="regName" placeholder="أدخل الاسم">
+    </div>
+    <div class="form-group">
+      <label><i class="fas fa-id-card"></i> رقم البطاقة / الرخصة</label>
+      <input type="text" id="regIdCard" placeholder="12345678">
+    </div>
+    <div class="form-group">
+      <label><i class="fas fa-phone"></i> رقم الهاتف</label>
+      <input type="tel" id="regPhone" placeholder="46XXXXXX">
+    </div>
+    <div class="form-group">
+      <label><i class="fas fa-envelope"></i> البريد الإلكتروني</label>
+      <input type="email" id="regEmail" placeholder="example@gmail.com">
+    </div>
+    <div class="form-group">
+      <label><i class="fas fa-lock"></i> كلمة المرور</label>
+      <input type="password" id="regPassword" placeholder="أدخل كلمة المرور">
+    </div>
+
+    <div class="terms-checkbox">
+      <input type="checkbox" id="termsCheck">
+      <label for="termsCheck">
+        أوافق على شروط الاستخدام، وأتعهد بعدم تعريض أي مستخدم لأي خطر أو أذى أثناء تقديم الخدمة.
+      </label>
+    </div>
+
+    <button class="btn" id="submitRegister" disabled>✅ التسجيل</button>
+  </div>
+
+  <!-- نافذة الدردشة -->
+  <div id="chatModal" class="chat-modal">
+    <div class="chat-header">
+      <button class="close-chat" id="closeChat">&times;</button>
+      <h4>💬 محادثة مع السائق</h4>
+      <div id="chatDriverInfo"></div>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <!-- الرسائل تظهر هنا -->
+    </div>
+    <div class="chat-input">
+      <input type="text" id="messageInput" placeholder="اكتب رسالتك هنا..." maxlength="500">
+      <button id="sendMessageBtn">📤</button>
+    </div>
+  </div>
+
+  <!-- زر فتح الدردشة -->
+  <button class="chat-toggle-btn" id="chatToggleBtn">
+    <i class="fas fa-comments"></i>
+  </button>
+
+  <div id="permissionScreen">
+    <div class="emoji">📍</div>
+    <h2>تفعيل الموقع مطلوب</h2>
+    <p>لطلب تاكسي، يجب مشاركة موقعك المباشر لتحديد أقرب سائق إليك.</p>
+    <div class="requirement">✅ نستخدم موقعك فقط أثناء الطلب</div>
+    <div class="requirement">✅ لا يتم حفظه أو مشاركته مع أطراف ثالثة</div>
+    <div class="requirement">✅ يمكنك إيقاف المشاركة في أي وقت</div>
+    <button id="allowBtn">
+      <span class="emoji">🧭</span> تفعيل الموقع الآن
+    </button>
+  </div>
+
+  <main class="map-container" id="mapContainer" style="display:none;">
+    <div id="map"></div>
+  </main>
+
+  <div class="control-btns" id="controlBtns">
+    <button class="btn" id="requestBtn">
+      <span class="emoji">🚕</span> طلب تاكسي
+    </button>
+  </div>
+
+  <div class="driver-card" id="driverCard">
+    <h4>أقرب سائق إليك</h4>
+    <p><strong>الاسم:</strong> <span id="driverNameShow">---</span></p>
+    <p><strong>رقم البطاقة:</strong> <span id="driverIdCardShow">---</span></p>
+    <p><strong>رقم الهاتف:</strong> <span id="driverPhoneShow">---</span></p>
+    <p><strong>المسافة:</strong> <span class="driver-distance" id="distanceText">--</span></p>
+    <p><strong>الوصول المتوقع:</strong> <span id="etaText">--</span> دقائق</p>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // ⚠️ --- ✅ استبدل هذه القيم ببيانات مشروعك في Firebase ✅ ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyCd72265mC_yNPAXYl-8jXxJgZk-afC7Y4",
+      authDomain: "ryada-6773b.firebaseapp.com",
+      projectId: "ryada-6773b",
+      storageBucket: "ryada-6773b.firebasestorage.app",
+      messagingSenderId: "567927086495",
+      appId: "1:567927086495:web:1cf92498647022f017b1aa",
+      measurementId: "G-F08ZYR9FTH"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // --- المتغيرات ---
+    let map = null;
+    let userMarker = null;
+    let userLatLng = null;
+    let trackingInterval = null;
+    let driverMarkers = new Map();
+    let currentChatRoom = null;
+    let chatUnsubscribe = null;
+    let currentDriver = null;
+    let isTyping = false;
+    let unreadCount = 0;
+
+    // --- دوال مساعدة ---
+    function showToast(msg, type = 'success') {
+      let div = document.createElement('div');
+      div.className = `alert alert-${type === 'error' ? 'error' : 'success'}`;
+      div.textContent = msg;
+      document.body.appendChild(div);
+      setTimeout(() => {
+        if (div.parentNode) div.remove();
+      }, 3000);
+    }
+
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = 
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+        Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    }
+
+    function calculateETA(distanceKm) {
+      const avgSpeedKmph = 30;
+      return Math.ceil((distanceKm / avgSpeedKmph) * 60);
+    }
+
+    // ✅ دالة عرض كل السائقين
+    function showAllDrivers() {
+      db.collection('drivers')
+        .where('isActive', '==', true)
+        .get()
+        .then(snapshot => {
+          const allDrivers = [];
+          snapshot.forEach(doc => {
+            const d = doc.data();
+            if (d.location && d.location.lat) {
+              allDrivers.push({ uid: doc.id, ...d });
+            }
+          });
+          renderDriverList(allDrivers);
+          showToast(`تم عرض ${allDrivers.length} سائقًا`);
+        })
+        .catch(err => {
+          console.error('Error loading all drivers:', err);
+          showToast('فشل تحميل القائمة الكاملة', 'error');
+        });
+    }
+
+    function renderDriverList(drivers) {
+      const list = document.getElementById('driverList');
+      const showMoreContainer = document.getElementById('showMoreDrivers');
+      if (showMoreContainer) showMoreContainer.remove();
+
+      if (!drivers || drivers.length === 0) {
+        list.innerHTML = '<li class="driver-item">لا توجد سائقين نشطين الآن</li>';
+        return;
+      }
+
+      const now = Date.now();
+      const visibleDrivers = drivers.slice(0, 10);
+      const hasMore = drivers.length > 10;
+
+      list.innerHTML = visibleDrivers.map(d => {
+        const timestamp = d.location?.timestamp?.toMillis?.() || 0;
+        const isActive = (now - timestamp) < 20000;
+        return `
+          <li class="driver-item ${!isActive ? 'inactive' : ''}" data-driver='${JSON.stringify({
+            uid: d.uid,
+            name: d.name || '---',
+            idCard: d.idCard || '---',
+            phone: d.phone || '---'
+          }).replace(/'/g, "&apos;")}'>
+            <strong>${d.name || '---'}</strong><br>
+            🪪 ${d.idCard || '---'} | 📞 ${d.phone || '---'}<br>
+            <span class="status-badge ${isActive ? 'status-active' : 'status-inactive'}">
+              ${isActive ? 'نشط' : 'غير نشط'}
+            </span>
+            ${isActive ? `<br><small>🟢 متاح للدردشة</small>` : ''}
+          </li>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.driver-item').forEach(item => {
+        item.onclick = () => {
+          try {
+            const driverData = JSON.parse(item.dataset.driver.replace(/&apos;/g, "'"));
+            currentDriver = driverData;
+            chatToggleBtn.style.display = 'flex';
+            chatModal.classList.add('open');
+            chatDriverInfo.textContent = `السائق: ${driverData.name}`;
+            loadChatHistory();
+            showToast(`فتح الدردشة مع ${driverData.name}`);
+          } catch (e) {
+            showToast('خطأ في تحميل بيانات السائق', 'error');
+          }
+        };
+      });
+
+      if (hasMore) {
+        const moreDiv = document.createElement('div');
+        moreDiv.id = 'showMoreDrivers';
+        moreDiv.className = 'show-more-drivers';
+        moreDiv.innerHTML = `
+          <button onclick="showAllDrivers()">
+            <i class="fas fa-list"></i> عرض جميع السائقين (${drivers.length})
+          </button>
+        `;
+        list.parentNode.appendChild(moreDiv);
+      }
+    }
+
+    function addDriverToMap(driver) {
+      if (!map || !driver.location || !driver.location.lat) return;
+
+      const timestamp = driver.location.timestamp?.toMillis?.() || 0;
+      const isActive = (Date.now() - timestamp) < 20000;
+      if (!isActive) return;
+
+      const driverIcon = L.divIcon({
+        html: `
+          <div style="
+            width: 28px; height: 28px;
+            background: ${isActive ? '#388e3c' : '#f44336'};
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 0 0 3px rgba(56, 142, 60, 0.4);
+            display: flex; align-items: center; justify-content: center;
+          ">
+            <span style="color:white; font-size:12px; font-weight:bold;">🚕</span>
+          </div>
+        `,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+
+      let distanceText = '--';
+      let etaText = '--';
+      if (userLatLng) {
+        const dist = calculateDistance(
+          userLatLng.lat, userLatLng.lng,
+          driver.location.lat, driver.location.lng
+        );
+        distanceText = `${dist.toFixed(2)} كم`;
+        etaText = `${calculateETA(dist)} دقيقة`;
+      }
+
+      const popupContent = `
+        <div class="driver-popup">
+          <h4>سائق: ${driver.name || '---'}</h4>
+          <p><strong>🪪 البطاقة:</strong> ${driver.idCard || '---'}</p>
+          <p><strong>📞 الهاتف:</strong> ${driver.phone || '---'}</p>
+          
+          <div class="popup-info">
+            <strong>📍 المسافة:</strong> ${distanceText}<br>
+            <strong>⏱️ الوصول:</strong> ${etaText}
+          </div>
+
+          <div class="popup-actions">
+            <button class="popup-btn btn-call" data-phone="${driver.phone || ''}">
+              <i class="fas fa-phone"></i> اتصل
+            </button>
+            <button class="popup-btn btn-chat" data-driver='${JSON.stringify({
+              uid: driver.uid,
+              name: driver.name || '---',
+              idCard: driver.idCard || '---',
+              phone: driver.phone || '---'
+            }).replace(/'/g, "&apos;")}'>
+              <i class="fas fa-comments"></i> دردشة
+            </button>
+          </div>
+        </div>
+      `;
+
+      const marker = L.marker([driver.location.lat, driver.location.lng], { icon: driverIcon })
+        .addTo(map)
+        .bindPopup(popupContent, { className: 'driver-popup', autoPanPadding: [20, 60] });
+
+      marker.on('popupopen', function() {
+        const popup = marker.getPopup();
+        const content = popup.getElement();
+
+        const callBtn = content.querySelector('.btn-call');
+        if (callBtn && callBtn.dataset.phone) {
+          callBtn.onclick = () => {
+            const phone = callBtn.dataset.phone;
+            if (phone) {
+              if (confirm(`هل تريد الاتصال برقم: ${phone}؟`)) {
+                window.location.href = `tel:${phone}`;
+              }
+            } else {
+              showToast('رقم الهاتف غير متوفر', 'error');
+            }
+          };
+        }
+
+        const chatBtn = content.querySelector('.btn-chat');
+        if (chatBtn) {
+          chatBtn.onclick = () => {
+            try {
+              const driverData = JSON.parse(chatBtn.dataset.driver.replace(/&apos;/g, "'"));
+              currentDriver = driverData;
+              chatToggleBtn.style.display = 'flex';
+              chatToggleBtn.classList.remove('has-unread');
+              unreadCount = 0;
+
+              chatModal.classList.add('open');
+              chatDriverInfo.textContent = `السائق: ${driverData.name}`;
+              loadChatHistory();
+
+              marker.closePopup();
+              showToast(`جارٍ فتح الدردشة مع ${driverData.name}`);
+            } catch (e) {
+              console.error('Invalid driver data in chat button', e);
+              showToast('خطأ في تحميل بيانات السائق', 'error');
+            }
+          };
+        }
+      });
+
+      driverMarkers.set(driver.uid, marker);
+    }
+
+    function removeDriverFromMap(uid) {
+      const marker = driverMarkers.get(uid);
+      if (marker && map) {
+        map.removeLayer(marker);
+      }
+      driverMarkers.delete(uid);
+    }
+
+    function initMap(center = [18.0852, -15.9748]) {
+      if (map) return;
+      map = L.map('map').setView(center, 14);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+
+      const userIcon = L.divIcon({
+        html: `
+          <div style="
+            width: 32px; height: 32px;
+            background: #1565c0;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 0 4px rgba(21, 101, 192, 0.3);
+            display: flex; align-items: center; justify-content: center;
+          ">
+            <span style="color:white; font-size:12px;">👤</span>
+          </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      userMarker = L.marker(center, { icon: userIcon, draggable: true }).addTo(map);
+      userMarker.on('dragend', function () {
+        const pos = userMarker.getLatLng();
+        userLatLng = pos;
+      });
+    }
+
+    function updateLocationOnMap(lat, lng) {
+      userLatLng = L.latLng(lat, lng);
+      if (!map) {
+        initMap([lat, lng]);
+        document.getElementById('mapContainer').style.display = 'block';
+        document.getElementById('permissionScreen').style.display = 'none';
+        document.getElementById('controlBtns').style.display = 'block';
+      }
+      map.setView([lat, lng], 15);
+      userMarker.setLatLng([lat, lng]);
+    }
+
+    // --- Firebase Auth State ---
+    auth.onAuthStateChanged(user => {
+      const authSection = document.getElementById('authSection');
+      const driverProfileSection = document.getElementById('driverProfileSection');
+      const menuToggle = document.getElementById('menuToggle');
+
+      if (user) {
+        authSection.style.display = 'none';
+        driverProfileSection.style.display = 'block';
+        document.getElementById('userName').textContent = user.email.split('@')[0];
+        document.getElementById('startTrackingBtn').style.display = 'block';
+
+        db.collection('drivers').doc(user.uid).get().then(doc => {
+          if (doc.exists) {
+            const data = doc.data();
+            document.getElementById('profileName').value = data.name || '';
+            document.getElementById('profileIdCard').value = data.idCard || '';
+            document.getElementById('profilePhone').value = data.phone || '';
+          }
+        });
+      } else {
+        authSection.style.display = 'block';
+        driverProfileSection.style.display = 'none';
+      }
+    });
+
+    // --- DOM Elements ---
+    const menuToggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    const registerModal = document.getElementById('registerModal');
+    const chatModal = document.getElementById('chatModal');
+    const chatToggleBtn = document.getElementById('chatToggleBtn');
+    const chatMessages = document.getElementById('chatMessages');
+    const messageInput = document.getElementById('messageInput');
+    const sendMessageBtn = document.getElementById('sendMessageBtn');
+    const chatDriverInfo = document.getElementById('chatDriverInfo');
+
+    menuToggle.onclick = () => {
+      if (sidebar.classList.toggle('open')) {
+        overlay.classList.add('active');
+      } else {
+        overlay.classList.remove('active');
+      }
+    };
+
+    overlay.onclick = () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('active');
+      registerModal.classList.remove('open');
+    };
+
+    document.getElementById('registerBtn').onclick = () => {
+      registerModal.classList.add('open');
+      overlay.classList.add('active');
+    };
+
+    document.getElementById('closeRegisterModal').onclick = () => {
+      registerModal.classList.remove('open');
+      overlay.classList.remove('active');
+    };
+
+    document.getElementById('termsCheck').onchange = function() {
+      document.getElementById('submitRegister').disabled = !this.checked;
+    };
+
+    document.getElementById('submitRegister').onclick = async () => {
+      const name = document.getElementById('regName').value.trim();
+      const idCard = document.getElementById('regIdCard').value.trim();
+      const phone = document.getElementById('regPhone').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (!name || !idCard || !phone || !email || !password) {
+        return showToast('يرجى ملء جميع الحقول', 'error');
+      }
+
+      try {
+        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        await db.collection('drivers').doc(userCredential.user.uid).set({
+          uid: userCredential.user.uid,
+          name,
+          idCard,
+          phone,
+          email,
+          isActive: false,
+          location: null,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showToast('تم التسجيل بنجاح! يمكنك الآن تسجيل الدخول.');
+        registerModal.classList.remove('open');
+        overlay.classList.remove('active');
+      } catch (err) {
+        let msg = 'حدث خطأ أثناء التسجيل';
+        if (err.code === 'auth/email-already-in-use') msg = 'هذا البريد مُستخدم مسبقًا';
+        else if (err.code.includes('password')) msg = 'كلمة المرور قصيرة جدًا (يجب ≥6 أحرف)';
+        showToast(msg, 'error');
+      }
+    };
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      if (!email || !password) return showToast('أدخل البريد وكلمة المرور', 'error');
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+        showToast('تم تسجيل الدخول بنجاح');
+      } catch (err) {
+        let msg = 'خطأ في البريد أو كلمة المرور';
+        if (err.code === 'auth/user-not-found') msg = 'لا يوجد حساب بهذا البريد';
+        showToast(msg, 'error');
+      }
+    };
+
+    document.getElementById('logoutBtn').onclick = () => {
+      auth.signOut();
+      showToast('تم تسجيل الخروج');
+    };
+
+    document.getElementById('saveProfileBtn').onclick = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const name = document.getElementById('profileName').value.trim();
+      const idCard = document.getElementById('profileIdCard').value.trim();
+      const phone = document.getElementById('profilePhone').value.trim();
+
+      if (!name || !idCard || !phone) return showToast('يرجى ملء جميع الحقول', 'error');
+
+      try {
+        await db.collection('drivers').doc(user.uid).update({
+          name, idCard, phone,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showToast('تم حفظ المعلومات');
+      } catch (err) {
+        showToast('فشل الحفظ', 'error');
+      }
+    };
+
+    document.getElementById('startTrackingBtn').onclick = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      if (navigator.geolocation) {
+        showToast('جارٍ بدء التحديث التلقائي للموقع...');
+        if (trackingInterval) clearInterval(trackingInterval);
+
+        const updateLocation = async () => {
+          try {
+            const pos = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 5000
+              });
+            });
+
+            const { latitude, longitude } = pos.coords;
+            const timestamp = firebase.firestore.FieldValue.serverTimestamp();
+
+            await db.collection('drivers').doc(user.uid).update({
+              location: {
+                lat: latitude,
+                lng: longitude,
+                timestamp
+              },
+              isActive: true
+            });
+
+            if (map) {
+              removeDriverFromMap(user.uid);
+              const fakeDriverDoc = {
+                uid: user.uid,
+                name: document.getElementById('profileName').value || 'أنا',
+                idCard: document.getElementById('profileIdCard').value || '---',
+                phone: document.getElementById('profilePhone').value || '---',
+                location: { lat: latitude, lng: longitude, timestamp: { toMillis: () => Date.now() } }
+              };
+              addDriverToMap(fakeDriverDoc);
+            }
+
+          } catch (err) {
+            console.warn('فشل تحديث الموقع:', err);
+          }
+        };
+
+        await updateLocation();
+        trackingInterval = setInterval(updateLocation, 10000);
+
+        document.getElementById('startTrackingBtn').textContent = '⏸ إيقاف التحديث';
+        document.getElementById('startTrackingBtn').onclick = () => {
+          if (trackingInterval) clearInterval(trackingInterval);
+          trackingInterval = null;
+          db.collection('drivers').doc(user.uid).update({ isActive: false });
+          removeDriverFromMap(user.uid);
+          document.getElementById('startTrackingBtn').textContent = '📍 بدء التحديث التلقائي';
+          document.getElementById('startTrackingBtn').onclick = arguments.callee.caller.arguments[0].currentTarget.onclick;
+          showToast('تم إيقاف مشاركة الموقع');
+        };
+
+      } else {
+        showToast('الموقع غير مدعوم في متصفحك', 'error');
+      }
+    };
+
+    document.getElementById('requestBtn').onclick = async () => {
+      if (!userLatLng) {
+        return showToast('يرجى الانتظار حتى يتم تحميل موقعك', 'error');
+      }
+
+      try {
+        const driversSnapshot = await db.collection('drivers')
+          .where('isActive', '==', true)
+          .get();
+
+        if (driversSnapshot.empty) {
+          return showToast('لا توجد سائقين نشطين حالياً', 'error');
+        }
+
+        let closestDriver = null;
+        let minDistance = Infinity;
+
+        const driversData = [];
+        driversSnapshot.forEach(doc => {
+          const d = doc.data();
+          if (d.location && d.location.lat) {
+            const dist = calculateDistance(
+              userLatLng.lat, userLatLng.lng,
+              d.location.lat, d.location.lng
+            );
+            driversData.push({ ...d, uid: doc.id, distance: dist });
+            if (dist < minDistance) {
+              minDistance = dist;
+              closestDriver = { ...d, uid: doc.id, distance: dist };
+            }
+          }
+        });
+
+        if (!closestDriver) {
+          return showToast('لا توجد مواقع سائقين متوفرة', 'error');
+        }
+
+        document.getElementById('driverNameShow').textContent = closestDriver.name || '---';
+        document.getElementById('driverIdCardShow').textContent = closestDriver.idCard || '---';
+        document.getElementById('driverPhoneShow').textContent = closestDriver.phone || '---';
+        document.getElementById('distanceText').textContent = `${minDistance.toFixed(2)} كم`;
+        document.getElementById('etaText').textContent = calculateETA(minDistance);
+
+        document.getElementById('driverCard').style.display = 'block';
+        currentDriver = closestDriver;
+        chatToggleBtn.style.display = 'flex';
+        chatToggleBtn.classList.remove('has-unread');
+        unreadCount = 0;
+
+        showToast(`تم العثور على سائق على بُعد ${minDistance.toFixed(2)} كم`);
+
+      } catch (err) {
+        console.error('Error requesting taxi:', err);
+        showToast('حدث خطأ أثناء البحث عن سائق', 'error');
+      }
+    };
+
+    // --- نظام الدردشة ---
+    function scrollToBottom() {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function addMessageToUI(sender, text, timestamp = new Date()) {
+      const isSent = (sender === 'me');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${isSent ? 'sent' : 'received'}`;
+      msgDiv.innerHTML = `
+        ${text}
+        <div class="message-time">${timestamp.toLocaleTimeString('ar-MA', { hour: '2-digit', minute: '2-digit' })}</div>
+      `;
+      chatMessages.appendChild(msgDiv);
+      scrollToBottom();
+    }
+
+    function addTypingIndicator() {
+      if (document.querySelector('.typing-indicator')) return;
+      const indicator = document.createElement('div');
+      indicator.className = 'typing-indicator';
+      indicator.innerHTML = 'السائق يكتب <span>.</span><span>.</span><span>.</span>';
+      chatMessages.appendChild(indicator);
+      scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+      const indicator = document.querySelector('.typing-indicator');
+      if (indicator) indicator.remove();
+    }
+
+    chatToggleBtn.onclick = () => {
+      if (chatModal.classList.contains('open')) {
+        chatModal.classList.remove('open');
+      } else {
+        if (!currentDriver) return showToast('لا يوجد سائق محدد للدردشة', 'error');
+        chatModal.classList.add('open');
+        chatDriverInfo.textContent = `السائق: ${currentDriver.name}`;
+        loadChatHistory();
+        if (unreadCount > 0) {
+          unreadCount = 0;
+          chatToggleBtn.classList.remove('has-unread');
+        }
+      }
+    };
+
+    document.getElementById('closeChat').onclick = () => {
+      chatModal.classList.remove('open');
+    };
+
+    sendMessageBtn.onclick = async () => {
+      const text = messageInput.value.trim();
+      if (!text || !currentDriver) return;
+
+      try {
+        const user = auth.currentUser;
+        if (!user) throw new Error('غير مسجل الدخول');
+
+        const uids = [user.uid, currentDriver.uid].sort();
+        const roomId = uids.join('_');
+
+        const message = {
+          text,
+          sender: user.uid,
+          senderName: user.email.split('@')[0],
+          timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+          read: false
+        };
+
+        await db.collection('chats').doc(roomId).collection('messages').add(message);
+        messageInput.value = '';
+        removeTypingIndicator();
+
+      } catch (err) {
+        showToast('فشل إرسال الرسالة', 'error');
+      }
+    };
+
+    messageInput.onkeypress = (e) => {
+      if (e.key === 'Enter') sendMessageBtn.click();
+    };
+
+    messageInput.oninput = () => {
+      if (!currentDriver) return;
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const uids = [user.uid, currentDriver.uid].sort();
+      const roomId = uids.join('_');
+
+      if (!isTyping) {
+        isTyping = true;
+        db.collection('chats').doc(roomId).set({
+          typing: user.uid,
+          timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        setTimeout(() => {
+          isTyping = false;
+          db.collection('chats').doc(roomId).set({ typing: null }, { merge: true });
+        }, 3000);
+      }
+    };
+
+    async function loadChatHistory() {
+      if (chatUnsubscribe) chatUnsubscribe();
+
+      const user = auth.currentUser;
+      if (!user || !currentDriver) return;
+
+      const uids = [user.uid, currentDriver.uid].sort();
+      const roomId = uids.join('_');
+      currentChatRoom = roomId;
+
+      const messagesRef = db.collection('chats').doc(roomId).collection('messages').orderBy('timestamp', 'asc');
+      
+      chatUnsubscribe = messagesRef.onSnapshot(snapshot => {
+        if (snapshot.docChanges().length === 0 && chatMessages.children.length > 0) return;
+
+        chatMessages.innerHTML = '';
+        snapshot.forEach(doc => {
+          const msg = doc.data();
+          const isSent = (msg.sender === user.uid);
+          const time = msg.timestamp?.toDate?.() || new Date();
+          addMessageToUI(isSent ? 'me' : 'driver', msg.text, time);
+        });
+
+        setTimeout(scrollToBottom, 100);
+      });
+
+      db.collection('chats').doc(roomId).onSnapshot(doc => {
+        if (doc.exists && doc.data().typing && doc.data().typing !== user.uid) {
+          addTypingIndicator();
+        } else {
+          removeTypingIndicator();
+        }
+      });
+    }
+
+    // --- الاستماع للسائقين ---
+    function startListeningToDrivers() {
+      const driversRef = db.collection('drivers').where('isActive', '==', true);
+      driversRef.onSnapshot(snapshot => {
+        const activeDrivers = [];
+        snapshot.docChanges().forEach(change => {
+          const driver = { uid: change.doc.id, ...change.doc.data() };
+
+          if (change.type === 'added' || change.type === 'modified') {
+            if (driver.location?.lat) {
+              addDriverToMap(driver);
+            }
+            activeDrivers.push(driver);
+          } else if (change.type === 'removed') {
+            removeDriverFromMap(driver.uid);
+          }
+        });
+
+        activeDrivers.sort((a, b) => 
+          (b.location?.timestamp?.toMillis?.() || 0) - (a.location?.timestamp?.toMillis?.() || 0)
+        );
+        renderDriverList(activeDrivers);
+      });
+    }
+
+    // --- طلب الموقع ---
+    document.getElementById('allowBtn').onclick = () => {
+      if (!navigator.geolocation) {
+        showToast('الموقع غير مدعوم في جهازك', 'error');
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          updateLocationOnMap(latitude, longitude);
+
+          if (trackingInterval) clearInterval(trackingInterval);
+          trackingInterval = setInterval(() => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const { latitude, longitude } = pos.coords;
+                updateLocationOnMap(latitude, longitude);
+              },
+              null,
+              { enableHighAccuracy: false, timeout: 5000, maximumAge: 10000 }
+            );
+          }, 15000);
+
+          showToast('تم تفعيل الموقع بنجاح ✅');
+          startListeningToDrivers();
+        },
+        (error) => {
+          let msg = 'يرجى تفعيل خدمات الموقع';
+          if (error.code === 1) msg = 'تم رفض الوصول إلى الموقع. يرجى السماح يدويًا.';
+          showToast(msg, 'error');
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 5000
+        }
+      );
+    };
+  </script>
+</body>
+</html>
